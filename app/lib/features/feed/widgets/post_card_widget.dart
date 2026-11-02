@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:pa2/core/theme/app_theme.dart';
 import '../models/post_model.dart';
 import 'post_details_modal.dart';
+import 'edit_post_modal.dart';
+import 'package:pa2/core/utils/share_helper.dart';
 import 'comments_modal.dart';
+import 'package:pa2/features/moderation/widgets/report_modal.dart';
 import 'package:pa2/features/profile/screens/vendor_profile_screen.dart';
 import 'package:pa2/features/auth/services/auth_service.dart';
 import 'package:pa2/features/payments/widgets/pix_payment_modal.dart';
@@ -79,6 +82,59 @@ class PostCardWidget extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => CommentsModal(postId: post.id, postTitle: post.title),
     );
+  }
+
+  void _confirmDelete(BuildContext context, PostModel post) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir Postagem'),
+        content: Text('Tem certeza que deseja remover o anúncio "${post.title}"? Esta ação não pode ser desfeita.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      try {
+        await FeedService().deletePost(
+          postId: post.id,
+          vendorId: post.vendorId,
+        );
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Row(
+                children: [
+                  Icon(Icons.delete_sweep, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
+                  Text('Postagem excluída com sucesso!'),
+                ],
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erro ao excluir: $e')),
+          );
+        }
+      }
+    }
   }
 
   void _showPix(BuildContext context) async {
@@ -191,6 +247,61 @@ class PostCardWidget extends StatelessWidget {
                       ),
                     ),
                   ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, size: 20, color: Colors.grey),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    tooltip: 'Opções',
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        EditPostModal.show(context, post);
+                      } else if (action == 'delete') {
+                        _confirmDelete(context, post);
+                      } else if (action == 'report') {
+                        ReportModal.showForPost(context, post);
+                      }
+                    },
+                    itemBuilder: (context) {
+                      final isAuthor = AuthService().currentUser?.id == post.vendorId;
+                      if (isAuthor) {
+                        return const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(Icons.edit_outlined, size: 18, color: AppTheme.primaryColor),
+                                SizedBox(width: 8),
+                                Text('Editar Legenda / Preço'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                SizedBox(width: 8),
+                                Text('Excluir Postagem', style: TextStyle(color: Colors.red)),
+                              ],
+                            ),
+                          ),
+                        ];
+                      } else {
+                        return const [
+                          PopupMenuItem(
+                            value: 'report',
+                            child: Row(
+                              children: [
+                                Icon(Icons.flag_outlined, size: 18, color: Colors.orange),
+                                SizedBox(width: 8),
+                                Text('Denunciar Postagem'),
+                              ],
+                            ),
+                          ),
+                        ];
+                      }
+                    },
+                  ),
                 ],
               ),
             ),
@@ -293,6 +404,16 @@ class PostCardWidget extends StatelessWidget {
                           Text(
                             '${post.commentsCount}',
                             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey),
+                          ),
+                          const SizedBox(width: 14),
+
+                          // Compartilhar (Onda 4)
+                          IconButton(
+                            icon: const Icon(Icons.share_outlined, size: 20, color: Colors.blueGrey),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            tooltip: 'Compartilhar Postagem',
+                            onPressed: () => ShareHelper.showSharePostModal(context, post),
                           ),
                         ],
                       ),

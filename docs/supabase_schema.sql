@@ -75,10 +75,18 @@ create policy "Permitir criacao de postagens"
   with check (true);
 
 drop policy if exists "Vendedores podem editar/deletar suas próprias postagens" on public.posts;
-create policy "Vendedores podem editar/deletar suas próprias postagens"
+drop policy if exists "Vendedores podem editar suas próprias postagens" on public.posts;
+create policy "Vendedores podem editar suas próprias postagens"
+  on public.posts for update
+  to authenticated
+  using (auth.uid() = vendor_id or auth.uid()::text = vendor_id::text)
+  with check (auth.uid() = vendor_id or auth.uid()::text = vendor_id::text);
+
+drop policy if exists "Vendedores podem deletar suas próprias postagens" on public.posts;
+create policy "Vendedores podem deletar suas próprias postagens"
   on public.posts for delete
   to authenticated
-  using (auth.uid() = vendor_id);
+  using (auth.uid() = vendor_id or auth.uid()::text = vendor_id::text);
 
 
 -- 3. TABELA DE CURTIDAS (Onda 2)
@@ -226,3 +234,98 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+
+-- ==============================================================================
+-- 7. TABELA DE NOTIFICAÇÕES (Onda 4 - Descoberta & Alertas)
+-- ==============================================================================
+create table if not exists public.notifications (
+  id text primary key,
+  user_id uuid references public.profiles(id) on delete cascade,
+  title text not null,
+  message text not null,
+  type text default 'new_post' not null,
+  post_id text,
+  vendor_id text,
+  is_read boolean default false not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+alter table public.notifications enable row level security;
+
+drop policy if exists "Usuários podem ver suas próprias notificações ou globais" on public.notifications;
+create policy "Usuários podem ver suas próprias notificações ou globais"
+  on public.notifications for select
+  to authenticated
+  using (user_id is null or auth.uid() = user_id);
+
+drop policy if exists "Qualquer pessoa autenticada pode criar notificações" on public.notifications;
+create policy "Qualquer pessoa autenticada pode criar notificações"
+  on public.notifications for insert
+  to authenticated
+  with check (true);
+
+drop policy if exists "Usuários podem atualizar status de leitura das suas notificações" on public.notifications;
+create policy "Usuários podem atualizar status de leitura das suas notificações"
+  on public.notifications for update
+  to authenticated
+  using (user_id is null or auth.uid() = user_id);
+
+
+-- ==============================================================================
+-- 8. TABELA DE SEGUIDORES (Onda 5 - Seguir / Deixar de seguir vendedor)
+-- ==============================================================================
+create table if not exists public.follows (
+  id uuid default gen_random_uuid() primary key,
+  follower_id text not null,
+  vendor_id text not null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique (follower_id, vendor_id)
+);
+
+alter table public.follows enable row level security;
+
+drop policy if exists "Qualquer pessoa pode ver seguidores" on public.follows;
+create policy "Qualquer pessoa pode ver seguidores"
+  on public.follows for select
+  using (true);
+
+drop policy if exists "Usuários podem seguir vendedores" on public.follows;
+create policy "Usuários podem seguir vendedores"
+  on public.follows for insert
+  with check (true);
+
+drop policy if exists "Usuários podem deixar de seguir vendedores" on public.follows;
+create policy "Usuários podem deixar de seguir vendedores"
+  on public.follows for delete
+  using (true);
+
+
+-- ==============================================================================
+-- 9. TABELA DE MODERAÇÃO E DENÚNCIAS (Onda 5 - Denunciar postagem / perfil)
+-- ==============================================================================
+create table if not exists public.reports (
+  id text primary key,
+  reporter_id uuid references public.profiles(id) on delete cascade not null,
+  target_type text not null check (target_type in ('post', 'vendor')),
+  target_id text not null,
+  target_title text not null,
+  reason text not null,
+  description text,
+  status text default 'pending' not null check (status in ('pending', 'reviewed', 'resolved', 'dismissed')),
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+alter table public.reports enable row level security;
+
+drop policy if exists "Usuários podem criar denúncias" on public.reports;
+create policy "Usuários podem criar denúncias"
+  on public.reports for insert
+  to authenticated
+  with check (auth.uid() = reporter_id);
+
+drop policy if exists "Usuários podem ver apenas suas próprias denúncias" on public.reports;
+create policy "Usuários podem ver apenas suas próprias denúncias"
+  on public.reports for select
+  to authenticated
+  using (auth.uid() = reporter_id);

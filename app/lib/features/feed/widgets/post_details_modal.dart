@@ -7,6 +7,9 @@ import '../models/post_model.dart';
 import '../models/comment_model.dart';
 import '../services/feed_service.dart';
 import 'comments_modal.dart';
+import 'edit_post_modal.dart';
+import 'package:pa2/core/utils/share_helper.dart';
+import 'package:pa2/features/moderation/widgets/report_modal.dart';
 import 'package:pa2/features/auth/services/auth_service.dart';
 import 'package:pa2/features/profile/screens/vendor_profile_screen.dart';
 import 'package:pa2/features/chat/screens/chat_screen.dart';
@@ -41,6 +44,60 @@ class _PostDetailsModalState extends State<PostDetailsModal> {
   void dispose() {
     _quickCommentController.dispose();
     super.dispose();
+  }
+
+  void _confirmDeletePost(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir Postagem'),
+        content: Text('Tem certeza que deseja excluir "${widget.post.title}"? Esta ação removerá o lanche do feed definitivamente.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      try {
+        await _feedService.deletePost(
+          postId: widget.post.id,
+          vendorId: widget.post.vendorId,
+        );
+        if (context.mounted) {
+          Navigator.pop(context); // fecha modal de detalhes
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Row(
+                children: [
+                  Icon(Icons.delete_sweep, color: Colors.white, size: 20),
+                  SizedBox(width: 8),
+                  Text('Postagem excluída com sucesso!'),
+                ],
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Erro ao excluir: $e')),
+          );
+        }
+      }
+    }
   }
 
   Future<void> _loadComments() async {
@@ -291,6 +348,67 @@ class _PostDetailsModalState extends State<PostDetailsModal> {
                       elevation: 2,
                     ),
                     onPressed: _openPixModal,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Ações de Compartilhamento, Edição, Moderação e Exclusão (Onda 4 & 5)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.share_outlined, size: 18),
+                          label: const Text('Compartilhar'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.primaryColor,
+                            side: const BorderSide(color: AppTheme.primaryColor),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: () => ShareHelper.showSharePostModal(context, post),
+                        ),
+                      ),
+                      if (_authService.currentUser?.id == post.vendorId) ...[
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          icon: const Icon(Icons.edit_note, size: 18),
+                          label: const Text('Editar'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryLight,
+                            foregroundColor: AppTheme.primaryDark,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: () {
+                            EditPostModal.show(
+                              context,
+                              post,
+                              onPostUpdated: () {
+                                Navigator.pop(context);
+                              },
+                            );
+                          },
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          tooltip: 'Excluir Postagem',
+                          onPressed: () => _confirmDeletePost(context),
+                        ),
+                      ] else ...[
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          icon: const Icon(Icons.flag_outlined, size: 18, color: Colors.orange),
+                          label: const Text('Denunciar', style: TextStyle(color: Colors.orange)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: Colors.orange.shade300),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: () => ReportModal.showForPost(context, widget.post),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 20),
                   const Divider(),

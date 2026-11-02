@@ -28,32 +28,55 @@ class _InboxScreenState extends State<InboxScreen> {
     if (_currentUserId.isEmpty) return;
 
     try {
-      // Busca as mensagens onde eu sou remetente ou destinatário
-      final response = await _client
-          .from('chat_messages')
-          .select('''
-            *,
-            sender:profiles!chat_messages_sender_id_fkey(id, name, trade_name),
-            receiver:profiles!chat_messages_receiver_id_fkey(id, name, trade_name)
-          ''')
-          .or('sender_id.eq.$_currentUserId,receiver_id.eq.$_currentUserId')
-          .order('created_at', ascending: false);
+      List<dynamic> rows = [];
+      try {
+        // Tenta buscar com joins automáticos de perfil
+        final response = await _client
+            .from('chat_messages')
+            .select('''
+              *,
+              sender:profiles!chat_messages_sender_id_fkey(id, name, trade_name),
+              receiver:profiles!chat_messages_receiver_id_fkey(id, name, trade_name)
+            ''')
+            .or('sender_id.eq.$_currentUserId,receiver_id.eq.$_currentUserId')
+            .order('created_at', ascending: false);
+        rows = response as List<dynamic>;
+      } catch (_) {
+        // Fallback para select direto caso haja incompatibilidade de chave estrangeira
+        final response = await _client
+            .from('chat_messages')
+            .select('*')
+            .or('sender_id.eq.$_currentUserId,receiver_id.eq.$_currentUserId')
+            .order('created_at', ascending: false);
+        rows = response as List<dynamic>;
+      }
 
-      // Agrupa localmente para pegar apenas a última mensagem por usuário
+      // Agrupa para exibir uma conversa por usuário (comprador e vendedor conectados pelo mesmo ID)
       final Map<String, Map<String, dynamic>> grouped = {};
 
-      for (var row in response as List<dynamic>) {
-        final isMeSender = row['sender_id'] == _currentUserId;
-        final otherUserId = isMeSender ? row['receiver_id'] : row['sender_id'];
+      for (var row in rows) {
+        final isMeSender = row['sender_id']?.toString() == _currentUserId;
+        final otherUserId = (isMeSender ? row['receiver_id'] : row['sender_id'])?.toString();
+
+        // NUNCA cria conversa de um usuário consigo mesmo
+        if (otherUserId == null || otherUserId == _currentUserId) continue;
+
         final otherUserData = isMeSender ? row['receiver'] : row['sender'];
 
         if (!grouped.containsKey(otherUserId)) {
+          String name = otherUserData?['trade_name'] ?? otherUserData?['name'] ?? '';
+          if (name.isEmpty) {
+            // Busca o perfil do usuário para exibir o nome correto
+            final prof = await AuthService().getUserProfile(otherUserId);
+            name = prof?.tradeName?.isNotEmpty == true ? prof!.tradeName! : (prof?.name ?? 'Usuário');
+          }
+
           grouped[otherUserId] = {
             'otherUserId': otherUserId,
-            'otherUserName': otherUserData?['trade_name'] ?? otherUserData?['name'] ?? 'Usuário',
-            'lastMessage': row['content'],
-            'createdAt': DateTime.parse(row['created_at']),
-            'isUnread': !isMeSender, // Uma lógica simples
+            'otherUserName': name,
+            'lastMessage': row['content'] ?? '',
+            'createdAt': DateTime.tryParse(row['created_at']?.toString() ?? '') ?? DateTime.now(),
+            'isUnread': !isMeSender,
           };
         }
       }

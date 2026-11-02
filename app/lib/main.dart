@@ -7,6 +7,8 @@ import 'features/auth/screens/register_screen.dart';
 import 'features/dashboard/screens/main_screen.dart';
 import 'package:pa2/features/splash/screens/animated_splash_screen.dart';
 
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -29,6 +31,7 @@ class AchaNaRuaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'AchaNaRua',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,

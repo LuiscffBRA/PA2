@@ -8,6 +8,9 @@ import 'package:pa2/features/feed/services/feed_service.dart';
 import 'package:pa2/features/feed/widgets/post_card_widget.dart';
 import 'package:pa2/features/chat/screens/chat_screen.dart';
 import 'package:pa2/features/payments/widgets/pix_payment_modal.dart';
+import 'package:pa2/core/utils/share_helper.dart';
+import 'package:pa2/features/moderation/widgets/report_modal.dart';
+import 'package:pa2/features/profile/services/follow_service.dart';
 import 'package:pa2/features/feed/widgets/in_app_map_modal.dart';
 
 class VendorProfileScreen extends StatefulWidget {
@@ -38,6 +41,11 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
     });
 
     try {
+      final currentUid = AuthService().currentUser?.id;
+      if (currentUid != null && currentUid.isNotEmpty) {
+        FollowService().loadFollows(currentUid);
+      }
+
       final futures = await Future.wait([
         AuthService().getUserProfile(widget.vendorId),
         FeedService().fetchPostsByVendor(widget.vendorId),
@@ -148,6 +156,19 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
         title: Text(tradeNameSafe),
         elevation: 0,
         backgroundColor: AppTheme.primaryColor,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.share_outlined),
+            tooltip: 'Compartilhar Perfil',
+            onPressed: () => ShareHelper.showShareVendorModal(context, vendor),
+          ),
+          if (AuthService().currentUser?.id != vendor.id)
+            IconButton(
+              icon: const Icon(Icons.flag_outlined),
+              tooltip: 'Denunciar Perfil',
+              onPressed: () => ReportModal.showForVendor(context, vendor),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -185,7 +206,32 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                     'Por ${vendor.name}',
                     style: TextStyle(
                       fontSize: 15,
-                      color: Colors.white.withOpacity(0.9),
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Seguidores (Onda 5)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.people_outline, size: 15, color: Colors.white),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${FollowService().getFollowersCount(vendor.id)} seguidores',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -196,6 +242,48 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                     runSpacing: 10,
                     alignment: WrapAlignment.center,
                     children: [
+                      // Botão Seguir / Deixar de Seguir (Onda 5)
+                      if (AuthService().currentUser?.id != vendor.id)
+                        Builder(builder: (context) {
+                          final isFollowing = FollowService().isFollowing(vendor.id);
+                          return OutlinedButton.icon(
+                            icon: Icon(isFollowing ? Icons.check : Icons.person_add, size: 18),
+                            label: Text(isFollowing ? 'Seguindo' : 'Seguir'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(color: Colors.white, width: 1.5),
+                              minimumSize: const Size(120, 44),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              backgroundColor: isFollowing ? Colors.white.withValues(alpha: 0.25) : Colors.transparent,
+                            ),
+                            onPressed: () async {
+                              final user = AuthService().currentUser;
+                              if (user == null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Faça login para seguir este comerciante!')),
+                                );
+                                return;
+                              }
+                              final followed = await FollowService().toggleFollow(
+                                vendorId: vendor.id,
+                                followerId: user.id,
+                                vendorTradeName: tradeNameSafe,
+                              );
+                              if (mounted) {
+                                setState(() {});
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(followed
+                                        ? 'Você agora está seguindo $tradeNameSafe!'
+                                        : 'Você deixou de seguir $tradeNameSafe.'),
+                                    backgroundColor: followed ? Colors.green : Colors.grey.shade700,
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              }
+                            },
+                          );
+                        }),
                       ElevatedButton.icon(
                         icon: const Icon(Icons.chat, size: 18),
                         label: const Text('Conversar (Chat)'),

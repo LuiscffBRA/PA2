@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pa2/features/chat/models/chat_message_model.dart';
+import 'package:pa2/features/notifications/services/notification_service.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -32,7 +33,7 @@ class ChatService {
     }
   }
   
-  final _client = Supabase.instance.client;
+  SupabaseClient get _client => Supabase.instance.client;
 
   /// Retorna o fluxo em tempo real de mensagens entre o usuário logado e outro usuário
   Stream<List<ChatMessageModel>> getMessagesStream(String currentUserId, String otherUserId) {
@@ -52,14 +53,33 @@ class ChatService {
     });
   }
 
-  /// Envia uma nova mensagem
-  Future<void> sendMessage(String senderId, String receiverId, String content) async {
+  /// Envia uma nova mensagem (Onda 5 - Notificação de chat)
+  Future<void> sendMessage(
+    String senderId,
+    String receiverId,
+    String content, {
+    String? senderName,
+  }) async {
     if (content.trim().isEmpty) return;
     
-    await _client.from('chat_messages').insert({
-      'sender_id': senderId,
-      'receiver_id': receiverId,
-      'content': content.trim(),
-    });
+    try {
+      await _client.from('chat_messages').insert({
+        'sender_id': senderId,
+        'receiver_id': receiverId,
+        'content': content.trim(),
+      });
+    } catch (e) {
+      debugPrint('Aviso Supabase (Chat offline/teste): $e');
+    }
+
+    // Dispara notificação de chat para o destinatário (Onda 5)
+    try {
+      NotificationService().notifyChatMessage(
+        senderId: senderId,
+        receiverId: receiverId,
+        senderName: senderName ?? 'Usuário',
+        messageContent: content.trim(),
+      );
+    } catch (_) {}
   }
 }

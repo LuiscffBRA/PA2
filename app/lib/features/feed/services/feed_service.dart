@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pa2/features/auth/models/user_model.dart';
 import '../models/post_model.dart';
 import '../models/comment_model.dart';
+import 'package:pa2/features/notifications/services/notification_service.dart';
 
 class FeedService extends ChangeNotifier {
   static final FeedService _instance = FeedService._internal();
@@ -422,7 +423,158 @@ class FeedService extends ChangeNotifier {
 
     _posts.insert(0, newPost);
     notifyListeners();
+
+    // Notifica os usuários do aplicativo sobre o novo anúncio (Onda 4)
+    try {
+      NotificationService().notifyNewPost(
+        vendorTradeName: vendor.tradeName ?? vendor.name,
+        postTitle: title.trim(),
+        price: price,
+        postId: newId,
+        vendorId: vendor.id,
+      );
+    } catch (_) {}
+
     return newPost;
+  }
+
+  /// Atualiza o título, legenda/descrição ou preço de uma postagem (Onda 4 - Editar legenda da postagem)
+  Future<PostModel> updatePost({
+    required String postId,
+    required String vendorId,
+    String? title,
+    String? description,
+    double? price,
+    String? category,
+  }) async {
+    final index = _posts.indexWhere((p) => p.id == postId);
+    if (index == -1) {
+      throw Exception('Postagem não encontrada.');
+    }
+
+    final post = _posts[index];
+    if (post.vendorId != vendorId) {
+      throw Exception('Apenas o autor pode editar esta postagem.');
+    }
+
+    if (description != null && description.trim().isEmpty) {
+      throw Exception('A legenda/descrição não pode ficar vazia.');
+    }
+
+    if (price != null && price <= 0) {
+      throw Exception('O preço deve ser maior que zero.');
+    }
+
+    final updated = post.copyWith(
+      title: title?.trim().isNotEmpty == true ? title!.trim() : post.title,
+      description: description?.trim().isNotEmpty == true ? description!.trim() : post.description,
+      price: price ?? post.price,
+      category: category ?? post.category,
+    );
+
+    _posts[index] = updated;
+    notifyListeners();
+
+    // Persistência no Supabase
+    try {
+      final client = Supabase.instance.client;
+      final payload = <String, dynamic>{};
+      if (title != null) payload['title'] = title.trim();
+      if (description != null) payload['description'] = description.trim();
+      if (price != null) payload['price'] = price;
+      if (category != null) payload['category'] = category;
+
+      await client
+          .from('posts')
+          .update(payload)
+          .eq('id', postId);
+    } catch (e) {
+      debugPrint('Aviso Supabase (Update post): $e');
+      final errorStr = e.toString().toLowerCase();
+      if (!errorStr.contains('initialized') && !errorStr.contains('assertion') && !errorStr.contains('network')) {
+        // Reverte a alteração em memória local caso o banco tenha rejeitado
+        _posts[index] = post;
+        notifyListeners();
+        throw Exception('Não foi possível salvar a alteração no banco de dados: $e');
+      }
+    }
+
+    return updated;
+  }
+
+  /// Exclui uma postagem criada pelo vendedor (Onda 5 - Deletar postagem)
+  Future<void> deletePost({
+    required String postId,
+    required String vendorId,
+  }) async {
+    final index = _posts.indexWhere((p) => p.id == postId);
+    if (index == -1) {
+      throw Exception('Postagem não encontrada.');
+    }
+
+    final post = _posts[index];
+    if (post.vendorId != vendorId) {
+      throw Exception('Apenas o autor pode excluir esta postagem.');
+    }
+
+    _posts.removeAt(index);
+    _commentsByPostId.remove(postId);
+    notifyListeners();
+
+    try {
+      final client = Supabase.instance.client;
+      await client
+          .from('posts')
+          .delete()
+          .eq('id', postId)
+          .eq('vendor_id', vendorId);
+    } catch (e) {
+      debugPrint('Aviso Supabase (Delete post offline/fallback): $e');
+    }
+  }
+
+  /// Retorna sugestões de conteúdo baseadas em popularidade, afinidade e engajamento (Onda 4 - Sugestão de conteúdos)
+  List<PostModel> getSuggestedPosts({String? userId, int limit = 6}) {
+    if (_posts.isEmpty) return [];
+
+    // Mapeia categorias que o usuário curtiu para calcular afinidade
+    final likedCategories = <String>{};
+    if (userId != null) {
+      for (final p in _posts) {
+        if (p.isLikedByMe && p.category != null) {
+          likedCategories.add(p.category!);
+        }
+      }
+    }
+
+    // Calcula um score de relevância para cada postagem
+    final scoredPosts = _posts.map((post) {
+      double score = 0;
+
+      // 1. Engajamento: Likes têm peso 3, comentários têm peso 2
+      score += post.likesCount * 3.0;
+      score += post.commentsCount * 2.0;
+
+      // 2. Afinidade do usuário com a categoria
+      if (post.category != null && likedCategories.contains(post.category)) {
+        score += 15.0;
+      }
+
+      // 3. Recência: posts criados nas últimas 24 horas ganham bônus
+      final hoursSinceCreation = DateTime.now().difference(post.createdAt).inHours;
+      if (hoursSinceCreation < 24) {
+        score += 8.0;
+      } else if (hoursSinceCreation < 72) {
+        score += 4.0;
+      }
+
+      return MapEntry(post, score);
+    }).toList();
+
+    // Ordena decrescente por score
+    scoredPosts.sort((a, b) => b.value.compareTo(a.value));
+
+    return scoredPosts.take(limit).map((e) => e.key).toList();
   }
 
   void _initSeedData() {

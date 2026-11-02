@@ -8,6 +8,8 @@ import 'package:pa2/features/chat/screens/inbox_screen.dart';
 import 'package:pa2/features/user_profile/screens/user_profile_screen.dart';
 import 'package:pa2/features/chat/services/chat_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:pa2/features/notifications/widgets/notification_permission_modal.dart';
+import 'package:pa2/features/profile/services/follow_service.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -28,6 +30,13 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     _setupTabs();
     _loadChatPrefs();
+    final uid = _authService.currentUser?.id;
+    if (uid != null && uid.isNotEmpty) {
+      FollowService().loadFollows(uid);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NotificationPermissionModal.checkAndShow(context);
+    });
   }
 
   Future<void> _loadChatPrefs() async {

@@ -43,8 +43,14 @@ class _ChatScreenState extends State<ChatScreen> {
 
     _messageController.clear();
     
+    final senderName = AuthService().currentUser?.name;
     try {
-      await _chatService.sendMessage(_currentUserId, widget.otherUserId, content);
+      await _chatService.sendMessage(
+        _currentUserId,
+        widget.otherUserId,
+        content,
+        senderName: senderName,
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
