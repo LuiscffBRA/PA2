@@ -47,23 +47,25 @@ class _PostDetailsModalState extends State<PostDetailsModal> {
   }
 
   void _confirmDeletePost(BuildContext context) async {
+    final deletedPost = widget.post;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Excluir Postagem'),
-        content: Text('Tem certeza que deseja excluir "${widget.post.title}"? Esta ação removerá o lanche do feed definitivamente.'),
+        content: Text('Tem certeza que deseja excluir "${widget.post.title}"?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir anúncio'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.primaryColor,
               foregroundColor: Colors.white,
             ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Excluir'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar (Manter)'),
           ),
         ],
       ),
@@ -77,16 +79,25 @@ class _PostDetailsModalState extends State<PostDetailsModal> {
         );
         if (context.mounted) {
           Navigator.pop(context); // fecha modal de detalhes
+          ScaffoldMessenger.of(context).clearSnackBars();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Row(
+            SnackBar(
+              content: const Row(
                 children: [
                   Icon(Icons.delete_sweep, color: Colors.white, size: 20),
                   SizedBox(width: 8),
-                  Text('Postagem excluída com sucesso!'),
+                  Expanded(child: Text('Postagem excluída.')),
                 ],
               ),
-              backgroundColor: Colors.red,
+              backgroundColor: Colors.grey.shade900,
+              duration: const Duration(seconds: 5),
+              action: SnackBarAction(
+                label: 'DESFAZER',
+                textColor: AppTheme.secondaryColor,
+                onPressed: () {
+                  _feedService.restorePost(deletedPost);
+                },
+              ),
             ),
           );
         }

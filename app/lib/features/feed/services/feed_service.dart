@@ -533,6 +533,33 @@ class FeedService extends ChangeNotifier {
     }
   }
 
+  /// Restaura uma postagem recém-excluída (Ação de Desfazer)
+  Future<void> restorePost(PostModel post) async {
+    _posts.insert(0, post);
+    notifyListeners();
+
+    try {
+      final client = Supabase.instance.client;
+      await client.from('posts').upsert({
+        'id': post.id,
+        'vendor_id': post.vendorId,
+        'vendor_name': post.vendorName,
+        'vendor_trade_name': post.vendorTradeName,
+        'vendor_phone': post.vendorPhone,
+        'vendor_reference_point': post.vendorReferencePoint,
+        'vendor_pix_key': post.vendorPixKey,
+        'title': post.title,
+        'description': post.description,
+        'price': post.price,
+        'image_url': post.imageUrl,
+        'category': post.category,
+        'created_at': post.createdAt.toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('Aviso Supabase (Restore post offline/fallback): $e');
+    }
+  }
+
   /// Retorna sugestões de conteúdo baseadas em popularidade, afinidade e engajamento (Onda 4 - Sugestão de conteúdos)
   List<PostModel> getSuggestedPosts({String? userId, int limit = 6}) {
     if (_posts.isEmpty) return [];

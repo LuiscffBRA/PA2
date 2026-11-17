@@ -89,19 +89,20 @@ class PostCardWidget extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Excluir Postagem'),
-        content: Text('Tem certeza que deseja remover o anúncio "${post.title}"? Esta ação não pode ser desfeita.'),
+        content: Text('Tem certeza que deseja remover o anúncio "${post.title}"?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Excluir anúncio'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: AppTheme.primaryColor,
               foregroundColor: Colors.white,
             ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Excluir'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar (Manter)'),
           ),
         ],
       ),
@@ -114,16 +115,25 @@ class PostCardWidget extends StatelessWidget {
           vendorId: post.vendorId,
         );
         if (context.mounted) {
+          ScaffoldMessenger.of(context).clearSnackBars();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Row(
+            SnackBar(
+              content: const Row(
                 children: [
                   Icon(Icons.delete_sweep, color: Colors.white, size: 20),
                   SizedBox(width: 8),
-                  Text('Postagem excluída com sucesso!'),
+                  Expanded(child: Text('Postagem excluída.')),
                 ],
               ),
-              backgroundColor: Colors.red,
+              backgroundColor: Colors.grey.shade900,
+              duration: const Duration(seconds: 5),
+              action: SnackBarAction(
+                label: 'DESFAZER',
+                textColor: AppTheme.secondaryColor,
+                onPressed: () {
+                  FeedService().restorePost(post);
+                },
+              ),
             ),
           );
         }

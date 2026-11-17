@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pa2/core/theme/app_theme.dart';
 import 'package:pa2/features/auth/services/auth_service.dart';
 import '../models/food_catalog.dart';
@@ -33,11 +34,92 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   String? _selectedImageUrl;
   XFile? _pickedImageFile;
 
+  static const _draftTitleKey = 'create_post_draft_title';
+  static const _draftDescKey = 'create_post_draft_desc';
+  static const _draftPriceKey = 'create_post_draft_price';
+  static const _draftCategoryKey = 'create_post_draft_cat';
+
   bool _isLoading = false;
   String? _errorMessage;
+  bool _isDraftLoaded = false;
+  bool _hasDraftSaved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDraft();
+    _titleController.addListener(_onFieldChanged);
+    _descriptionController.addListener(_onFieldChanged);
+    _priceController.addListener(_onFieldChanged);
+  }
+
+  void _onFieldChanged() {
+    if (_isDraftLoaded) {
+      _saveDraft();
+    }
+  }
+
+  Future<void> _loadDraft() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final title = prefs.getString(_draftTitleKey) ?? '';
+      final desc = prefs.getString(_draftDescKey) ?? '';
+      final price = prefs.getString(_draftPriceKey) ?? '';
+      final catId = prefs.getString(_draftCategoryKey);
+
+      if (title.isNotEmpty || desc.isNotEmpty || price.isNotEmpty) {
+        _titleController.text = title;
+        _descriptionController.text = desc;
+        _priceController.text = price;
+        if (catId != null) {
+          try {
+            _selectedCategory = FoodCatalog.categories.firstWhere((c) => c.id == catId);
+          } catch (_) {}
+        }
+        _hasDraftSaved = true;
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _isDraftLoaded = true;
+      });
+    }
+  }
+
+  Future<void> _saveDraft() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final hasContent = _titleController.text.isNotEmpty || _descriptionController.text.isNotEmpty;
+      if (hasContent) {
+        await prefs.setString(_draftTitleKey, _titleController.text);
+        await prefs.setString(_draftDescKey, _descriptionController.text);
+        await prefs.setString(_draftPriceKey, _priceController.text);
+        if (_selectedCategory != null) {
+          await prefs.setString(_draftCategoryKey, _selectedCategory!.id);
+        }
+        if (mounted && !_hasDraftSaved) {
+          setState(() => _hasDraftSaved = true);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _clearDraft() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_draftTitleKey);
+      await prefs.remove(_draftDescKey);
+      await prefs.remove(_draftPriceKey);
+      await prefs.remove(_draftCategoryKey);
+      if (mounted) setState(() => _hasDraftSaved = false);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
+    _titleController.removeListener(_onFieldChanged);
+    _descriptionController.removeListener(_onFieldChanged);
+    _priceController.removeListener(_onFieldChanged);
     _titleController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
@@ -178,7 +260,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             backgroundColor: AppTheme.secondaryColor,
           ),
         );
-        // Reseta o formulário após publicar com sucesso, pois esta tela agora fica numa aba fixa
+        // Reseta o formulário e limpa o rascunho salvo
+        await _clearDraft();
         _titleController.clear();
         _descriptionController.clear();
         _priceController.clear();
@@ -274,6 +357,19 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nova Postagem'),
+        actions: [
+          if (_hasDraftSaved)
+            const Padding(
+              padding: EdgeInsets.only(right: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.cloud_done_rounded, size: 16, color: Colors.white70),
+                  SizedBox(width: 4),
+                  Text('Rascunho salvo', style: TextStyle(fontSize: 11, color: Colors.white70)),
+                ],
+              ),
+            ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
