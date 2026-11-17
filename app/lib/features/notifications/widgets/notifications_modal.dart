@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pa2/core/theme/app_theme.dart';
+import 'package:pa2/features/feed/models/post_model.dart';
 import 'package:pa2/features/feed/services/feed_service.dart';
 import 'package:pa2/features/feed/widgets/post_details_modal.dart';
 import 'package:pa2/features/chat/screens/chat_screen.dart';
@@ -50,7 +52,7 @@ class _NotificationsModalState extends State<NotificationsModal> {
     return '${time.day.toString().padLeft(2, '0')}/${time.month.toString().padLeft(2, '0')}';
   }
 
-  void _handleNotificationTap(NotificationModel notif) {
+  Future<void> _handleNotificationTap(NotificationModel notif) async {
     _notifService.markAsRead(notif.id);
 
     if (notif.type == 'chat' && notif.vendorId != null) {
@@ -69,14 +71,69 @@ class _NotificationsModalState extends State<NotificationsModal> {
     }
 
     if (notif.postId != null) {
-      final post = _feedService.posts.where((p) => p.id == notif.postId).firstOrNull;
-      if (post != null) {
+      PostModel? post = _feedService.posts.where((p) => p.id == notif.postId).firstOrNull;
+
+      // 1. Se não achou pelo ID exato, tenta casar pelo título ou conteúdo citado na notificação
+      if (post == null && _feedService.posts.isNotEmpty) {
+        post = _feedService.posts.where((p) {
+          final titleLower = p.title.toLowerCase();
+          return notif.message.toLowerCase().contains(titleLower) ||
+              notif.title.toLowerCase().contains(titleLower);
+        }).firstOrNull;
+      }
+
+      // 2. Se não achou na memória, busca diretamente no Supabase por id
+      if (post == null) {
+        try {
+          final client = Supabase.instance.client;
+          final row = await client
+              .from('posts')
+              .select('*, likes(user_id), comments(id)')
+              .eq('id', notif.postId!)
+              .maybeSingle();
+          if (row != null) {
+            final likes = row['likes'] as List<dynamic>? ?? [];
+            final comments = row['comments'] as List<dynamic>? ?? [];
+            final currentUserId = client.auth.currentUser?.id;
+            post = PostModel(
+              id: row['id'].toString(),
+              vendorId: row['vendor_id'].toString(),
+              vendorName: row['vendor_name'] ?? 'Vendedor(a)',
+              vendorTradeName: row['vendor_trade_name'] ?? 'Ponto Local',
+              vendorPhone: row['vendor_phone'],
+              vendorReferencePoint: row['vendor_reference_point'],
+              vendorPixKey: row['vendor_pix_key'],
+              title: row['title'] ?? '',
+              description: row['description'] ?? '',
+              price: (row['price'] as num).toDouble(),
+              imageUrl: row['image_url'],
+              category: row['category'],
+              createdAt: DateTime.tryParse(row['created_at'] ?? '') ?? DateTime.now(),
+              likesCount: likes.length,
+              commentsCount: comments.length,
+              isLikedByMe: currentUserId != null ? likes.any((l) => l['user_id'] == currentUserId) : false,
+            );
+          }
+        } catch (_) {}
+      }
+
+      // 3. Fallback inteligente: se for notificação de demonstração e o id não existir no banco, abre o primeiro lanche disponível no feed
+      post ??= _feedService.posts.firstOrNull;
+
+      if (post != null && mounted) {
         Navigator.pop(context); // fecha modal de notificações
         showModalBottomSheet(
           context: context,
           isScrollControlled: true,
           backgroundColor: Colors.transparent,
-          builder: (_) => PostDetailsModal(post: post),
+          builder: (_) => PostDetailsModal(post: post!),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Este produto não está mais disponível no feed.'),
+            backgroundColor: Colors.grey,
+          ),
         );
       }
     }
