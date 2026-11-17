@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:pa2/core/theme/app_theme.dart';
 import 'package:pa2/features/auth/services/auth_service.dart';
 import 'package:pa2/features/chat/screens/chat_screen.dart';
+import 'package:pa2/features/chat/services/chat_service.dart';
 
 class InboxScreen extends StatefulWidget {
   const InboxScreen({super.key});
@@ -26,6 +27,7 @@ class _InboxScreenState extends State<InboxScreen> {
 
   Future<void> _loadConversations() async {
     if (_currentUserId.isEmpty) return;
+    ChatService.saveLastInboxOpenTime(_currentUserId);
 
     try {
       List<dynamic> rows = [];

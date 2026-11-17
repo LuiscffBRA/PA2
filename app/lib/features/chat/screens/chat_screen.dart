@@ -28,6 +28,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _currentUserId = AuthService().currentUser?.id ?? '';
+    ChatService.saveLastInboxOpenTime(_currentUserId);
   }
 
   @override

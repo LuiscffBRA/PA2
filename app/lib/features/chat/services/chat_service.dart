@@ -6,28 +6,45 @@ import 'package:pa2/features/notifications/services/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ChatService {
-  static const _lastOpenKey = 'last_inbox_open_time';
+  static String _lastOpenKey(String userId) => 'last_inbox_open_time_$userId';
   
-  // Apenas em memória para leituras síncronas instantâneas
-  static DateTime lastInboxOpenTime = DateTime.now().subtract(const Duration(days: 30));
+  // Inicializa com o momento atual para não tratar histórico antigo como não lido em primeira abertura
+  static DateTime lastInboxOpenTime = DateTime.now();
 
-  static Future<void> loadLastInboxOpenTime() async {
+  static Future<void> loadLastInboxOpenTime([String? userId]) async {
+    final uid = userId ?? Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final timeStr = prefs.getString(_lastOpenKey);
+      final timeStr = prefs.getString(_lastOpenKey(uid));
       if (timeStr != null) {
         lastInboxOpenTime = DateTime.parse(timeStr);
+      } else {
+        lastInboxOpenTime = DateTime.now();
+        await prefs.setString(_lastOpenKey(uid), lastInboxOpenTime.toIso8601String());
       }
     } catch (e) {
       debugPrint('Erro ao carregar lastInboxOpenTime: $e');
     }
   }
 
-  static Future<void> saveLastInboxOpenTime(DateTime time) async {
-    lastInboxOpenTime = time;
+  static Future<void> saveLastInboxOpenTime([dynamic arg1, DateTime? arg2]) async {
+    String? uid;
+    DateTime now = DateTime.now();
+
+    if (arg1 is String) {
+      uid = arg1;
+      if (arg2 != null) now = arg2;
+    } else if (arg1 is DateTime) {
+      now = arg1;
+    }
+
+    lastInboxOpenTime = now;
+    uid ??= Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_lastOpenKey, time.toIso8601String());
+      await prefs.setString(_lastOpenKey(uid), now.toIso8601String());
     } catch (e) {
       debugPrint('Erro ao salvar lastInboxOpenTime: $e');
     }

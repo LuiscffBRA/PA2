@@ -99,7 +99,10 @@ class _MainScreenState extends State<MainScreen> {
             .eq('receiver_id', _authService.currentUser?.id ?? ''),
         builder: (context, snapshot) {
           int unreadCount = 0;
-          if (snapshot.hasData) {
+          final isCurrentlyOnChat = _navItems[_currentIndex].label == 'Chat';
+          if (isCurrentlyOnChat) {
+            ChatService.saveLastInboxOpenTime();
+          } else if (snapshot.hasData) {
             final messages = snapshot.data!;
             unreadCount = messages.where((m) {
               final createdAt = DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now();
@@ -130,7 +133,7 @@ class _MainScreenState extends State<MainScreen> {
             currentIndex: _currentIndex,
             onTap: (index) {
               if (navItems[index].label == 'Chat') {
-                ChatService.saveLastInboxOpenTime(DateTime.now());
+                ChatService.saveLastInboxOpenTime();
               }
               setState(() {
                 _currentIndex = index;
