@@ -32,7 +32,6 @@ class _SearchScreenState extends State<SearchScreen> {
             color: AppTheme.primaryColor,
             padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
             child: TextField(
-              autofocus: true,
               onChanged: (value) {
                 setState(() {
                   _searchQuery = value;

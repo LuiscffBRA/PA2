@@ -264,5 +264,40 @@ class FoodCatalog {
         ),
       ],
     ),
+
+    // 10. Café
+    FoodCategory(
+      id: 'cafe',
+      name: 'Café',
+      icon: '☕',
+      suggestions: [
+        FoodItemSuggestion(
+          name: 'Café Coado Tradicional',
+          defaultDescription: 'Café fresquinho coado na hora, quentinho e aromático.',
+          suggestedPrice: 4.00,
+          imageUrl: 'https://images.pexels.com/photos/312418/pexels-photo-312418.jpeg?auto=compress&cs=tinysrgb&w=800',
+        ),
+        FoodItemSuggestion(
+          name: 'Cappuccino Cremoso',
+          defaultDescription: 'Café expresso com leite vaporizado, chocolate e toque de canela.',
+          suggestedPrice: 8.50,
+          imageUrl: 'https://images.pexels.com/photos/302899/pexels-photo-302899.jpeg?auto=compress&cs=tinysrgb&w=800',
+        ),
+        FoodItemSuggestion(
+          name: 'Café com Leite + Pão na Chapa',
+          defaultDescription: 'Combo matinal de café com leite quentinho e pão francês na chapa com manteiga.',
+          suggestedPrice: 9.00,
+          imageUrl: 'https://images.pexels.com/photos/374885/pexels-photo-374885.jpeg?auto=compress&cs=tinysrgb&w=800',
+        ),
+      ],
+    ),
+
+    // 11. Outros
+    FoodCategory(
+      id: 'outros',
+      name: 'Outros',
+      icon: '🛍️',
+      suggestions: [],
+    ),
   ];
 }

@@ -29,6 +29,13 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _currentUserId = AuthService().currentUser?.id ?? '';
     ChatService.saveLastInboxOpenTime(_currentUserId);
+    _markAsRead();
+  }
+
+  void _markAsRead() {
+    if (_currentUserId.isNotEmpty && widget.otherUserId.isNotEmpty) {
+      _chatService.markMessagesAsRead(_currentUserId, widget.otherUserId);
+    }
   }
 
   @override
@@ -100,6 +107,16 @@ class _ChatScreenState extends State<ChatScreen> {
                   );
                 }
 
+                // Se houver mensagens não lidas recebidas, marca como lidas
+                final hasUnreadReceived = messages.any(
+                  (m) => m.senderId == widget.otherUserId && !m.isRead,
+                );
+                if (hasUnreadReceived) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    _markAsRead();
+                  });
+                }
+
                 // Pequeno delay para scrollar pro final quando carregar/chegar nova
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (_scrollController.hasClients) {
@@ -169,9 +186,22 @@ class _ChatScreenState extends State<ChatScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 2),
-                                Text(
-                                  timeString,
-                                  style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      timeString,
+                                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                                    ),
+                                    if (isMe) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.done_all,
+                                        size: 15,
+                                        color: msg.isRead ? Colors.blue : Colors.grey.shade400,
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ],
                             ),

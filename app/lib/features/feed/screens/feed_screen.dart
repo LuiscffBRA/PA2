@@ -37,6 +37,7 @@ class _FeedScreenState extends State<FeedScreen> {
     _notifService.addListener(_onFeedChanged);
     _followService.addListener(_onFeedChanged);
     _feedService.refresh();
+    _notifService.refresh();
   }
 
   @override

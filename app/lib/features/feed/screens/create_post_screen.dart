@@ -423,7 +423,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               ),
 
               // Seletor de Comidas Sugeridas da Categoria
-              if (_selectedCategory != null) ...[
+              if (_selectedCategory != null && _selectedCategory!.suggestions.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text(
                   '2. Sugestão rápida de ${_selectedCategory!.name}:',

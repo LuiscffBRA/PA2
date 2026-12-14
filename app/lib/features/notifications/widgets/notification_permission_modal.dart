@@ -20,6 +20,7 @@ class NotificationPermissionModal extends StatelessWidget {
 
         await showModalBottomSheet(
           context: context,
+          isScrollControlled: true,
           isDismissible: false,
           enableDrag: false,
           backgroundColor: Colors.transparent,
@@ -69,12 +70,16 @@ class NotificationPermissionModal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.85,
+      ),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      child: Column(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Drag handle
@@ -155,6 +160,7 @@ class NotificationPermissionModal extends StatelessWidget {
             child: const Text('Agora não', style: TextStyle(fontSize: 15)),
           ),
         ],
+        ),
       ),
     );
   }

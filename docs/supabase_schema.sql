@@ -119,8 +119,12 @@ create table if not exists public.chat_messages (
   sender_id uuid references public.profiles(id) on delete cascade not null,
   receiver_id uuid references public.profiles(id) on delete cascade not null,
   content text not null,
+  is_read boolean default false not null,
   created_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Garantir coluna is_read para tabelas já existentes
+alter table public.chat_messages add column if not exists is_read boolean default false not null;
 
 alter table public.chat_messages enable row level security;
 
@@ -135,6 +139,13 @@ create policy "Usuários podem enviar mensagens"
   on public.chat_messages for insert
   to authenticated
   with check (auth.uid() = sender_id);
+
+drop policy if exists "Usuários podem atualizar status de leitura das mensagens recebidas" on public.chat_messages;
+create policy "Usuários podem atualizar status de leitura das mensagens recebidas"
+  on public.chat_messages for update
+  to authenticated
+  using (auth.uid() = receiver_id)
+  with check (auth.uid() = receiver_id);
 
 
 -- 5. TABELA DE COMENTÁRIOS DE POSTAGENS (Onda 3)

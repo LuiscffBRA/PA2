@@ -456,14 +456,35 @@ class _VendorProfileScreenState extends State<VendorProfileScreen> {
                   if (vendor.pixKey != null && vendor.pixKey!.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.qr_code, color: Colors.teal),
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Icon(Icons.qr_code, color: Colors.teal),
+                        ),
                         const SizedBox(width: 12),
-                        Text(
-                          'PIX (${vendor.pixKeyType ?? "Chave"}): ${vendor.pixKey}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'PIX (${vendor.pixKeyType ?? "Chave"}):',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppTheme.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                vendor.pixKey!,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

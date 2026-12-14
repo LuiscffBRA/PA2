@@ -105,6 +105,9 @@ class _MainScreenState extends State<MainScreen> {
           } else if (snapshot.hasData) {
             final messages = snapshot.data!;
             unreadCount = messages.where((m) {
+              if (m.containsKey('is_read') && m['is_read'] != null) {
+                return m['is_read'] == false;
+              }
               final createdAt = DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now();
               return createdAt.isAfter(ChatService.lastInboxOpenTime);
             }).length;
@@ -132,6 +135,7 @@ class _MainScreenState extends State<MainScreen> {
           return BottomNavigationBar(
             currentIndex: _currentIndex,
             onTap: (index) {
+              FocusManager.instance.primaryFocus?.unfocus();
               if (navItems[index].label == 'Chat') {
                 ChatService.saveLastInboxOpenTime();
               }

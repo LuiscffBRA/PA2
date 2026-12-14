@@ -70,6 +70,33 @@ class ChatService {
     });
   }
 
+  /// Marca como lidas todas as mensagens recebidas de um determinado usuário
+  Future<void> markMessagesAsRead(String currentUserId, String otherUserId) async {
+    if (currentUserId.isEmpty || otherUserId.isEmpty) return;
+    try {
+      await _client
+          .from('chat_messages')
+          .update({'is_read': true})
+          .eq('receiver_id', currentUserId)
+          .eq('sender_id', otherUserId)
+          .eq('is_read', false);
+    } catch (e) {
+      // Se a coluna is_read ainda não foi adicionada no Supabase ou falhou, registra aviso amigável
+      debugPrint('Aviso ao marcar mensagens como lidas (verifique coluna is_read no Supabase): $e');
+    }
+  }
+
+  /// Retorna o fluxo em tempo real de todas as mensagens do usuário atual para a caixa de entrada
+  Stream<List<Map<String, dynamic>>> getInboxStream(String currentUserId) {
+    return _client
+        .from('chat_messages')
+        .stream(primaryKey: ['id'])
+        .order('created_at', ascending: false)
+        .map((maps) => maps.where((row) =>
+            row['sender_id'] == currentUserId || row['receiver_id'] == currentUserId
+        ).toList());
+  }
+
   /// Envia uma nova mensagem (Onda 5 - Notificação de chat)
   Future<void> sendMessage(
     String senderId,
@@ -84,9 +111,19 @@ class ChatService {
         'sender_id': senderId,
         'receiver_id': receiverId,
         'content': content.trim(),
+        'is_read': false,
       });
     } catch (e) {
-      debugPrint('Aviso Supabase (Chat offline/teste): $e');
+      // Tenta fallback sem is_read se o banco não tiver a coluna ainda
+      try {
+        await _client.from('chat_messages').insert({
+          'sender_id': senderId,
+          'receiver_id': receiverId,
+          'content': content.trim(),
+        });
+      } catch (err) {
+        debugPrint('Aviso Supabase (Chat offline/teste): $err');
+      }
     }
 
     // Dispara notificação de chat para o destinatário (Onda 5)

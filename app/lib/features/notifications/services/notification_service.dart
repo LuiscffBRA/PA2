@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/notification_model.dart';
 import '../widgets/in_app_notification_banner.dart';
+import '../widgets/notification_permission_modal.dart';
 import 'package:pa2/features/auth/services/auth_service.dart';
 
 class NotificationService extends ChangeNotifier {
@@ -10,14 +12,149 @@ class NotificationService extends ChangeNotifier {
 
   NotificationService._internal() {
     _initSeedNotifications();
-    _fetchFromSupabase();
+    refresh();
   }
 
   final List<NotificationModel> _notifications = [];
+  StreamSubscription<List<Map<String, dynamic>>>? _chatSub;
+  StreamSubscription<List<Map<String, dynamic>>>? _postsSub;
+  String? _listeningUserId;
+  bool _chatSeeded = false;
+  bool _postsSeeded = false;
+  final Set<String> _knownChatIds = {};
+  final Set<String> _knownPostIds = {};
 
   List<NotificationModel> get notifications => List.unmodifiable(_notifications);
 
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
+
+  /// Atualiza notificações do usuário logado e inicia listeners Realtime
+  Future<void> refresh() async {
+    await _fetchFromSupabase();
+    startRealtimeListeners();
+  }
+
+  /// Inicia listeners em tempo real no Supabase para mensagens recebidas e novos anúncios
+  void startRealtimeListeners() {
+    try {
+      final client = Supabase.instance.client;
+      final currentUserId = client.auth.currentUser?.id;
+      if (currentUserId == null || currentUserId.isEmpty) return;
+      if (_listeningUserId == currentUserId && _chatSub != null && _postsSub != null) {
+        return;
+      }
+
+      _stopRealtimeListeners();
+      _listeningUserId = currentUserId;
+      _chatSeeded = false;
+      _postsSeeded = false;
+      _knownChatIds.clear();
+      _knownPostIds.clear();
+
+      // 1. Escuta mensagens de chat recebidas por este usuário
+      _chatSub = client
+          .from('chat_messages')
+          .stream(primaryKey: ['id'])
+          .eq('receiver_id', currentUserId)
+          .listen((rows) async {
+        if (!_chatSeeded) {
+          for (final row in rows) {
+            final id = row['id']?.toString();
+            if (id != null) _knownChatIds.add(id);
+          }
+          _chatSeeded = true;
+          return;
+        }
+
+        for (final row in rows) {
+          final id = row['id']?.toString();
+          if (id == null || _knownChatIds.contains(id)) continue;
+          _knownChatIds.add(id);
+
+          final senderId = row['sender_id']?.toString() ?? '';
+          if (senderId.isEmpty || senderId == currentUserId) continue;
+
+          final content = row['content']?.toString() ?? '';
+          String senderName = 'Novo contato';
+          try {
+            final profile = await client
+                .from('profiles')
+                .select('name, trade_name')
+                .eq('id', senderId)
+                .maybeSingle();
+            if (profile != null) {
+              final trade = profile['trade_name']?.toString();
+              final name = profile['name']?.toString();
+              senderName = (trade != null && trade.isNotEmpty)
+                  ? trade
+                  : (name != null && name.isNotEmpty ? name : senderName);
+            }
+          } catch (_) {}
+
+          await notifyChatMessage(
+            senderId: senderId,
+            receiverId: currentUserId,
+            senderName: senderName,
+            messageContent: content,
+          );
+        }
+      }, onError: (e) {
+        debugPrint('Aviso Realtime (Chat Notificações): $e');
+      });
+
+      // 2. Escuta novos anúncios publicados por outros vendedores
+      _postsSub = client
+          .from('posts')
+          .stream(primaryKey: ['id'])
+          .order('created_at', ascending: false)
+          .limit(20)
+          .listen((rows) async {
+        if (!_postsSeeded) {
+          for (final row in rows) {
+            final id = row['id']?.toString();
+            if (id != null) _knownPostIds.add(id);
+          }
+          _postsSeeded = true;
+          return;
+        }
+
+        for (final row in rows) {
+          final id = row['id']?.toString();
+          if (id == null || _knownPostIds.contains(id)) continue;
+          _knownPostIds.add(id);
+
+          final vendorId = row['vendor_id']?.toString() ?? '';
+          if (vendorId.isEmpty || vendorId == currentUserId) continue;
+
+          final vendorTradeName = (row['vendor_trade_name']?.toString().isNotEmpty == true)
+              ? row['vendor_trade_name'].toString()
+              : (row['vendor_name']?.toString() ?? 'Vendedor Local');
+          final postTitle = row['title']?.toString() ?? 'Novo produto';
+          final price = (row['price'] as num?)?.toDouble() ?? 0.0;
+
+          await notifyNewPost(
+            vendorTradeName: vendorTradeName,
+            postTitle: postTitle,
+            price: price,
+            postId: id,
+            vendorId: vendorId,
+          );
+        }
+      }, onError: (e) {
+        debugPrint('Aviso Realtime (Posts Notificações): $e');
+      });
+    } catch (e) {
+      debugPrint('Aviso Realtime (Notificações offline/teste): $e');
+    }
+  }
+
+  void _stopRealtimeListeners() {
+    _chatSub?.cancel();
+    _chatSub = null;
+    _postsSub?.cancel();
+    _postsSub = null;
+    _listeningUserId = null;
+  }
 
   void _initSeedNotifications() {
     if (_notifications.isNotEmpty) return;
@@ -98,14 +235,22 @@ class NotificationService extends ChangeNotifier {
     _notifications.insert(0, notif);
     notifyListeners();
 
-    // Exibe banner animado no topo da tela estilo notificação nativa
+    // Exibe banner animado no topo da tela se o usuário permitiu notificações
     try {
-      InAppNotificationBanner.show(notif);
+      final enabled = await NotificationPermissionModal.isNotificationsEnabled();
+      if (enabled) {
+        InAppNotificationBanner.show(notif);
+      }
     } catch (_) {}
 
     try {
       final client = Supabase.instance.client;
-      await client.from('notifications').insert(notif.toJson());
+      final payload = notif.toJson();
+      final currentUserId = client.auth.currentUser?.id;
+      if (currentUserId != null) {
+        payload['user_id'] = currentUserId;
+      }
+      await client.from('notifications').insert(payload);
     } catch (e) {
       debugPrint('Aviso Supabase: erro ao persistir notificação ($e)');
     }
@@ -190,10 +335,14 @@ class NotificationService extends ChangeNotifier {
     if (hasUnread) {
       notifyListeners();
       try {
-        Supabase.instance.client
-            .from('notifications')
-            .update({'is_read': true})
-            .match({'is_read': false});
+        final client = Supabase.instance.client;
+        final currentUserId = client.auth.currentUser?.id;
+        if (currentUserId != null) {
+          client
+              .from('notifications')
+              .update({'is_read': true})
+              .match({'is_read': false, 'user_id': currentUserId});
+        }
       } catch (_) {}
     }
   }

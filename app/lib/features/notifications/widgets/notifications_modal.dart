@@ -181,7 +181,10 @@ class _NotificationsModalState extends State<NotificationsModal> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           const Text(
                             'Notificações',
@@ -191,8 +194,7 @@ class _NotificationsModalState extends State<NotificationsModal> {
                               color: AppTheme.textPrimary,
                             ),
                           ),
-                          if (unreadCount > 0) ...[
-                            const SizedBox(width: 8),
+                          if (unreadCount > 0)
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
@@ -208,7 +210,6 @@ class _NotificationsModalState extends State<NotificationsModal> {
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                       const Text(
