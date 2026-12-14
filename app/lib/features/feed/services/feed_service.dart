@@ -822,6 +822,42 @@ class FeedService extends ChangeNotifier {
         likesCount: 38,
         commentsCount: 2,
       ),
+
+      // 7. Café
+      PostModel(
+        id: 'post_24',
+        vendorId: 'v_1',
+        vendorName: 'Kátia da Silva',
+        vendorTradeName: 'Café da Esquina - Kátia',
+        vendorPhone: '(11) 98765-4321',
+        vendorReferencePoint: 'Em frente ao portão principal da faculdade',
+        vendorPixKey: 'katia.esquina@pix.com.br',
+        title: 'Combo Café Quentinho + 4 Pães de Queijo',
+        description: 'Café 100% arábica passado na hora no copo para viagem acompanhado de 4 pães de queijo mineiros crocantes.',
+        price: 12.00,
+        imageUrl: 'assets/images/cafe.jpg',
+        category: 'Café',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 12)),
+        likesCount: 52,
+        commentsCount: 4,
+      ),
+      PostModel(
+        id: 'post_25',
+        vendorId: 'v_1',
+        vendorName: 'Kátia da Silva',
+        vendorTradeName: 'Café da Esquina - Kátia',
+        vendorPhone: '(11) 98765-4321',
+        vendorReferencePoint: 'Em frente ao portão principal da faculdade',
+        vendorPixKey: 'katia.esquina@pix.com.br',
+        title: 'Cappuccino Cremoso Artesanal 300ml',
+        description: 'Expresso encorpado com leite cremoso vaporizado, chocolate em pó e um toque de canela.',
+        price: 9.50,
+        imageUrl: 'assets/images/cafe.jpg',
+        category: 'Café',
+        createdAt: DateTime.now().subtract(const Duration(minutes: 25)),
+        likesCount: 34,
+        commentsCount: 2,
+      ),
     ]);
 
     // Inicializa comentários iniciais de demonstração (Onda 3)

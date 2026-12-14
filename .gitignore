@@ -41,6 +41,8 @@ app.*.map.json
 **/android/app/profile
 **/android/app/release
 
-# APKs
+# APKs & Commercial Media
 *.apk
 *.aab
+*.mp4
+Comercial_AchaNaRua/
