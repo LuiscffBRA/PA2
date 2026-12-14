@@ -179,12 +179,15 @@ class _FeedScreenState extends State<FeedScreen> {
                                     '${post.likesCount}',
                                     style: const TextStyle(fontSize: 10, color: Colors.grey),
                                   ),
-                                  const Spacer(),
-                                  Text(
-                                    post.category ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 9, color: AppTheme.primaryColor),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      post.category ?? '',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(fontSize: 9, color: AppTheme.primaryColor),
+                                    ),
                                   ),
                                 ],
                               ),
