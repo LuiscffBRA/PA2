@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "224190059102",
+    "project_id": "achanarua-app",
+    "storage_bucket": "achanarua-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:224190059102:android:5e1c5dac4870bacbe8dacf",
+        "android_client_info": {
+          "package_name": "com.pegabode.pa2.pa2"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgDoTMCkZunFss8cmXl61jTgY8UpOCS9Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

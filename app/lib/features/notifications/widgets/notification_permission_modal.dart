@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pa2/core/theme/app_theme.dart';
+import '../services/fcm_service.dart';
 
 class NotificationPermissionModal extends StatelessWidget {
   static const String _prefKey = 'has_asked_notification_permission';
@@ -46,6 +47,10 @@ class NotificationPermissionModal extends StatelessWidget {
       await prefs.setBool(_prefKey, true);
       await prefs.setBool(_enabledKey, accepted);
     } catch (_) {}
+
+    if (accepted) {
+      await FcmService().requestPermissionAndSyncToken();
+    }
 
     if (context.mounted) {
       Navigator.pop(context);

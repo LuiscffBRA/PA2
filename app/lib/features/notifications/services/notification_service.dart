@@ -4,7 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/notification_model.dart';
 import '../widgets/in_app_notification_banner.dart';
 import '../widgets/notification_permission_modal.dart';
+import 'fcm_service.dart';
 import 'package:pa2/features/auth/services/auth_service.dart';
+import 'package:pa2/features/profile/services/follow_service.dart';
 
 class NotificationService extends ChangeNotifier {
   static final NotificationService _instance = NotificationService._internal();
@@ -30,6 +32,15 @@ class NotificationService extends ChangeNotifier {
 
   /// Atualiza notificações do usuário logado e inicia listeners Realtime
   Future<void> refresh() async {
+    try {
+      final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+      if (currentUserId != null && currentUserId.isNotEmpty) {
+        await FollowService().loadFollows(currentUserId);
+        if (await NotificationPermissionModal.isNotificationsEnabled()) {
+          FcmService().syncTokenIfPermitted();
+        }
+      }
+    } catch (_) {}
     await _fetchFromSupabase();
     startRealtimeListeners();
   }
@@ -125,6 +136,7 @@ class NotificationService extends ChangeNotifier {
 
           final vendorId = row['vendor_id']?.toString() ?? '';
           if (vendorId.isEmpty || vendorId == currentUserId) continue;
+          if (!FollowService().isFollowing(vendorId)) continue;
 
           final vendorTradeName = (row['vendor_trade_name']?.toString().isNotEmpty == true)
               ? row['vendor_trade_name'].toString()
@@ -160,32 +172,12 @@ class NotificationService extends ChangeNotifier {
     if (_notifications.isNotEmpty) return;
     _notifications.addAll([
       NotificationModel(
-        id: 'notif_1',
-        title: '🎉 Novo anúncio no AchaNaRua!',
-        message: 'Kátia da Esquina acabou de postar: Pastel de Carne com Queijo na Hora!',
-        type: 'new_post',
-        postId: 'post_1',
-        vendorId: 'v_1',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 15)),
-        isRead: false,
-      ),
-      NotificationModel(
-        id: 'notif_2',
-        title: '🔥 Oferta fresquinha na vizinhança!',
-        message: 'Ponto do Renato - Tapiocas postou: Tapioca Nordestina Tradicional.',
-        type: 'new_post',
-        postId: 'post_19',
-        vendorId: 'v_2',
-        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-        isRead: false,
-      ),
-      NotificationModel(
-        id: 'notif_3',
+        id: 'notif_welcome',
         title: '👋 Bem-vindo ao AchaNaRua!',
-        message: 'Descubra os melhores lanches e comerciantes da sua rua agora mesmo.',
+        message: 'Siga seus vendedores favoritos para ser avisado quando postarem novidades.',
         type: 'system',
-        createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-        isRead: true,
+        createdAt: DateTime.now(),
+        isRead: false,
       ),
     ]);
   }

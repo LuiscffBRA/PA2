@@ -247,31 +247,13 @@ class _PixPaymentModalState extends State<PixPaymentModal> {
                       children: [
                         Icon(Icons.check_circle, color: Colors.white),
                         SizedBox(width: 8),
-                        Text('Código PIX copiado para a área de transferência!'),
+                        Expanded(
+                          child: Text('Código PIX copiado para a área de transferência!'),
+                        ),
                       ],
                     ),
                     backgroundColor: Colors.teal,
                     duration: Duration(seconds: 3),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-
-            // Botão Copiar apenas a Chave
-            OutlinedButton.icon(
-              icon: const Icon(Icons.copy_outlined, size: 18),
-              label: const Text('Copiar apenas a Chave PIX'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 44),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: formattedBacenKey));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Chave PIX copiada: $formattedBacenKey'),
-                    duration: const Duration(seconds: 2),
                   ),
                 );
               },

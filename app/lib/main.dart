@@ -5,6 +5,7 @@ import 'core/theme/app_theme.dart';
 import 'features/auth/screens/login_screen.dart';
 import 'features/auth/screens/register_screen.dart';
 import 'features/dashboard/screens/main_screen.dart';
+import 'features/notifications/services/fcm_service.dart';
 import 'package:pa2/features/splash/screens/animated_splash_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -21,6 +22,9 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Aviso Supabase.initialize: $e');
   }
+
+  // Inicializa o Firebase / FCM para Push Notifications
+  await FcmService().initialize();
 
   runApp(const AchaNaRuaApp());
 }
